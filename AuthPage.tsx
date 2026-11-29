@@ -21,79 +21,40 @@ export function AuthPage() {
     setError(null);
     setNotice(null);
     setSubmitting(true);
-
     try {
       if (isRegister) {
-        if (password.length < 8) {
-          throw new Error(locale === 'ar' ? 'يجب أن تكون كلمة المرور 8 أحرف على الأقل' : 'Password must be at least 8 characters');
-        }
-
+        if (password.length < 8) throw new Error(locale === 'ar' ? 'يجب أن تكون كلمة المرور 8 أحرف على الأقل' : 'Password must be at least 8 characters');
+        const options = joinByInvitation ? undefined : {
+          data: {
+            signup_mode: 'company',
+            company_name: companyName.trim(),
+            company_code: companyCode.trim().toUpperCase(),
+            full_name: fullName.trim(),
+            locale,
+          },
+        };
         const { data: authData, error: signUpErr } = await supabase.auth.signUp({
-          email: email.trim().toLowerCase(),
-          password,
+          email: email.trim().toLowerCase(), password, options,
         });
         if (signUpErr) throw signUpErr;
         if (!authData.user) throw new Error(locale === 'ar' ? 'تعذر إنشاء الحساب.' : 'Could not create account.');
-
-        if (joinByInvitation) {
-          if (authData.session) {
-            const { data: claimed, error: claimError } = await supabase.rpc('claim_my_invitation');
-            if (claimError) throw claimError;
-            if (claimed !== true) {
-              throw new Error(locale === 'ar'
-                ? 'لم نعثر على دعوة معلّقة لهذا البريد. تأكد من استخدام نفس البريد الذي سجّله مسؤول الموارد البشرية.'
-                : 'No pending invitation was found for this email. Use the exact email entered by HR.');
-            }
-          } else {
-            setNotice(locale === 'ar'
-              ? 'تم إنشاء طلب الحساب. افتح رسالة تأكيد البريد أولاً، ثم ارجع وسجّل الدخول بنفس البريد وكلمة المرور؛ سيتم ربطك بالشركة تلقائياً.'
-              : 'Account request created. Confirm your email first, then return and sign in with the same email and password. Your company invitation will be linked automatically.');
-          }
+        if (!authData.session) {
+          setNotice(joinByInvitation
+            ? (locale === 'ar' ? 'تم إنشاء طلب الحساب. افتح رسالة تأكيد البريد أولاً، ثم ارجع وسجّل الدخول بنفس البريد وكلمة المرور؛ سيتم ربطك بالشركة تلقائياً.' : 'Account request created. Confirm your email, then sign in with the same email and password. Your invitation will be linked automatically.')
+            : (locale === 'ar' ? 'تم إرسال رسالة تأكيد إلى بريدك. أكّد البريد ثم سجّل الدخول؛ سيتم إنشاء حساب الشركة تلقائياً.' : 'A confirmation email was sent. Confirm your email and sign in; your company account will be created automatically.'));
         } else {
-          if (!authData.session) {
-            setNotice(locale === 'ar'
-              ? 'تم إرسال رسالة تأكيد إلى بريدك. أكّد البريد ثم سجّل الدخول، وبعدها أعد إنشاء حساب الشركة.'
-              : 'A confirmation email was sent. Confirm your email and sign in, then restart company setup.');
-            return;
-          }
-
-          const { data: compData, error: compErr } = await supabase
-            .from('companies')
-            .insert({ name: companyName.trim(), code: companyCode.trim().toUpperCase() })
-            .select()
-            .single();
-          if (compErr) throw compErr;
-
-          const { error: profErr } = await supabase.from('profiles').insert({
-            id: authData.user.id,
-            company_id: compData.id,
-            role: 'hr',
-            full_name: fullName.trim(),
-            email: email.trim().toLowerCase(),
-            locale,
-          });
-          if (profErr) throw profErr;
-          await refreshProfile();
+          setNotice(joinByInvitation
+            ? (locale === 'ar' ? 'تم إنشاء الحساب. جارٍ ربط دعوة الشركة...' : 'Account created. Linking your company invitation...')
+            : (locale === 'ar' ? 'تم إنشاء الحساب. جارٍ تجهيز شركتك...' : 'Account created. Setting up your company...'));
         }
       } else {
-        const { data: signInData, error: signInErr } = await supabase.auth.signInWithPassword({
-          email: email.trim().toLowerCase(),
-          password,
+        const { error: signInErr } = await supabase.auth.signInWithPassword({
+          email: email.trim().toLowerCase(), password,
         });
         if (signInErr) throw signInErr;
-
-        const { data: profileRow, error: profileError } = await supabase
-          .from('profiles').select('id').eq('id', signInData.user.id).maybeSingle();
-        if (profileError) throw profileError;
-        if (!profileRow) {
-          const { data: claimed, error: claimError } = await supabase.rpc('claim_my_invitation');
-          if (claimError) throw claimError;
-          if (claimed !== true) {
-            throw new Error(locale === 'ar'
-              ? 'تم تسجيل الدخول لكن لا يوجد ملف موظف أو دعوة صالحة لهذا البريد. تواصل مع مسؤول الموارد البشرية ليتأكد من بريدك.'
-              : 'Signed in, but no employee profile or valid invitation is linked to this email. Ask HR to verify your email.');
-          }
-        }
+        setNotice(locale === 'ar'
+          ? 'تم تسجيل الدخول. جارٍ تجهيز صلاحيات حسابك...' 
+          : 'Signed in. Preparing your account access...');
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Authentication error';
@@ -101,6 +62,8 @@ export function AuthPage() {
         setError(locale === 'ar' ? 'البريد الإلكتروني أو كلمة المرور غير صحيحة.' : 'Email or password is incorrect.');
       } else if (message.includes('Email not confirmed')) {
         setError(locale === 'ar' ? 'أكد بريدك الإلكتروني من الرسالة التي وصلتك ثم حاول تسجيل الدخول.' : 'Confirm your email from the message we sent, then sign in again.');
+      } else if (message.includes('COMPANY_CODE_ALREADY_EXISTS')) {
+        setError(locale === 'ar' ? 'كود الشركة مستخدم بالفعل. اختر كوداً آخر.' : 'That company code is already in use. Choose another.');
       } else {
         setError(message);
       }
