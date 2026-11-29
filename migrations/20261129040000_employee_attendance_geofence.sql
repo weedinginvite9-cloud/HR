@@ -5,12 +5,6 @@ alter table public.companies
   add column if not exists geofence_radius_m integer not null default 150,
   add column if not exists geofence_enabled boolean not null default true;
 
-create table if not exists public.attendance_location_migration_marker (
-  id boolean primary key default true check (id),
-  applied_at timestamptz not null default now()
-);
-drop table if exists public.attendance_location_migration_marker;
-
 do $$
 begin
   if not exists (select 1 from pg_constraint where conrelid='public.companies'::regclass and conname='companies_geofence_coordinates_range') then
@@ -46,7 +40,7 @@ begin
   v_a := power(sin(radians(p_latitude-v_center_lat)/2),2)+cos(radians(v_center_lat))*cos(radians(p_latitude))*power(sin(radians(p_longitude-v_center_lon)/2),2);
   v_a := least(1,greatest(0,v_a));
   v_distance_m := 6371000*2*atan2(sqrt(v_a),sqrt(1-v_a));
-  if v_distance_m > v_radius_m then raise exception 'OUTSIDE_GEOFENCE: distance %.0f m; allowed % m',v_distance_m,v_radius_m; end if;
+  if v_distance_m > v_radius_m then raise exception 'OUTSIDE_GEOFENCE'; end if;
   v_work_date := (v_now at time zone coalesce(nullif(trim(v_timezone),''),'Africa/Cairo'))::date;
   insert into public.attendance_logs(company_id,employee_id,work_date,check_in,status,late_minutes)
     values(v_company_id,v_employee_id,v_work_date,v_now,'missing_punch',0)

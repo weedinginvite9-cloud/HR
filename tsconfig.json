@@ -16,6 +16,6 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["./**/*.ts", "./**/*.tsx"],
-  "references": [{ "path": "./tsconfig.node.json" }]
+  "include": ["./*.ts", "./*.tsx"],
+  "exclude": ["./vite.config.ts", "./node_modules", "./dist"]
 }

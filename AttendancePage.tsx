@@ -70,7 +70,7 @@ export function AttendancePage() {
         setAttendanceMessage(locale === 'ar' ? 'لم تحدد الموارد البشرية موقع الكافيه بعد.' : 'The cafe geofence has not been configured.');
       } else if (message.includes('LOCATION_ACCURACY_TOO_LOW') || message.includes('دقة الموقع ضعيفة')) {
         setAttendanceMessage(locale === 'ar' ? 'دقة تحديد الموقع غير كافية. فعّل GPS وحاول مرة أخرى.' : 'Location accuracy is insufficient. Enable GPS and retry.');
-      } else if ('code' in (error as object) && (error as GeolocationPositionError).code === 1) {
+      } else if (error && typeof error === 'object' && 'code' in error && Number((error as { code?: number }).code) === 1) {
         setAttendanceMessage(locale === 'ar' ? 'يجب السماح للموقع بالوصول إلى GPS لتسجيل الحضور.' : 'Allow location access to record attendance.');
       } else {
         setAttendanceMessage(locale === 'ar' ? 'تعذر تسجيل العملية. تأكد من الموقع وحاول مرة أخرى.' : 'Attendance could not be recorded. Check your location and try again.');
