@@ -86,11 +86,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession);
       if (nextSession?.user?.id) {
-        loadUserContext(nextSession.user.id);
+        const nextUserId = nextSession.user.id;
+        setLoading(true);
+        // Defer Supabase requests until the auth event callback releases its internal lock.
+        window.setTimeout(() => {
+          void loadUserContext(nextUserId).finally(() => setLoading(false));
+        }, 0);
       } else {
         setProfile(null);
         setCompany(null);
         setEmployee(null);
+        setLoading(false);
       }
     });
 
