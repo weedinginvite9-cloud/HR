@@ -34,8 +34,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const loadUserContext = async (userId: string) => {
-    // Existing employees claim their pending company invitation after confirming/signing in.
-    await supabase.rpc('claim_my_invitation');
+    // Complete owner onboarding or claim an employee invitation after email confirmation.
+    const { error: onboardingError } = await supabase.rpc('claim_company_onboarding');
+    if (onboardingError) console.error('Company onboarding could not be completed:', onboardingError.message);
+    const { error: invitationError } = await supabase.rpc('claim_my_invitation');
+    if (invitationError) console.error('Employee invitation could not be claimed:', invitationError.message);
 
     const { data: prof } = await supabase
       .from('profiles')
