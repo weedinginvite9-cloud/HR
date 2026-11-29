@@ -4,7 +4,7 @@ import { supabase } from './supabase';
 import { useAuth } from './AuthContext';
 
 export function AuthPage() {
-  const { t, locale, setLocale, refreshProfile } = useAuth();
+  const { t, locale, setLocale } = useAuth();
   const [isRegister, setIsRegister] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
