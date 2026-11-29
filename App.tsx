@@ -37,20 +37,20 @@ function AppShell() {
     if (profile) loadUnread();
   }, [profile]);
 
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center text-slate-500 text-sm">
-        {t.common.loading}
-      </div>
-    );
-  }
-
   if (isPasswordRecovery) {
     return (
       <AuthPage
         initialPasswordRecovery
         onPasswordRecoveryComplete={() => setIsPasswordRecovery(false)}
       />
+    );
+  }
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center text-slate-500 text-sm">
+        {t.common.loading}
+      </div>
     );
   }
 
