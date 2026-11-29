@@ -62,7 +62,16 @@ export function AuthPage() {
     setNotice(null);
     setSubmitting(true);
     try {
-      if (isPasswordRecovery) {\n        if (password.length < 8) throw new Error(locale === 'ar' ? 'كلمة المرور الجديدة يجب أن تكون 8 أحرف على الأقل.' : 'The new password must be at least 8 characters.');\n        if (password !== confirmPassword) throw new Error(locale === 'ar' ? 'تأكيد كلمة المرور غير مطابق.' : 'Password confirmation does not match.');\n        const { error: updateError } = await supabase.auth.updateUser({ password });\n        if (updateError) throw updateError;\n        setIsPasswordRecovery(false);\n        setConfirmPassword('');\n        setPassword('');\n        setNotice(locale === 'ar' ? 'تم تغيير كلمة المرور بنجاح. تقدر تستخدمها في تسجيل الدخول.' : 'Password updated successfully. You can now sign in with it.');\n      } else if (isRegister) {
+      if (isPasswordRecovery) {
+        if (password.length < 8) throw new Error(locale === 'ar' ? 'كلمة المرور الجديدة يجب أن تكون 8 أحرف على الأقل.' : 'The new password must be at least 8 characters.');
+        if (password !== confirmPassword) throw new Error(locale === 'ar' ? 'تأكيد كلمة المرور غير مطابق.' : 'Password confirmation does not match.');
+        const { error: updateError } = await supabase.auth.updateUser({ password });
+        if (updateError) throw updateError;
+        setIsPasswordRecovery(false);
+        setConfirmPassword('');
+        setPassword('');
+        setNotice(locale === 'ar' ? 'تم تغيير كلمة المرور بنجاح. تقدر تستخدمها في تسجيل الدخول.' : 'Password updated successfully. You can now sign in with it.');
+      } else if (isRegister) {
         if (password.length < 8) throw new Error(locale === 'ar' ? 'يجب أن تكون كلمة المرور 8 أحرف على الأقل' : 'Password must be at least 8 characters');
         const options = joinByInvitation ? undefined : {
           data: {
@@ -280,18 +289,20 @@ export function AuthPage() {
             {locale === 'ar' ? 'العودة لتسجيل الدخول' : 'Back to login'}
           </button>
         )}
-        <button
-          type="button"
-          onClick={() => {
-            setError(null);
-            setNotice(null);
-            setJoinByInvitation(false);
-            setIsRegister((prev) => !prev);
-          }}
-          className="mt-4 w-full text-center text-sm text-indigo-600 hover:underline"
-        >
-          {isRegister ? t.auth.switchLogin : t.auth.switchRegister}
-        </button>
+        {!isPasswordRecovery && (
+          <button
+            type="button"
+            onClick={() => {
+              setError(null);
+              setNotice(null);
+              setJoinByInvitation(false);
+              setIsRegister((prev) => !prev);
+            }}
+            className="mt-4 w-full text-center text-sm text-indigo-600 hover:underline"
+          >
+            {isRegister ? t.auth.switchLogin : t.auth.switchRegister}
+          </button>
+        )}
       </div>
     </div>
   );
