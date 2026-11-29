@@ -173,7 +173,7 @@ Deno.serve(async (req: Request) => {
         to: [recipient],
         subject: title,
         html,
-        text: `${body}\n\n${appUrl}`,
+        text: `${body}${certificateUrl ? "\n\nالشهادة الطبية: " + certificateUrl : ""}\n\n${appUrl}`,
       }),
     });
 
