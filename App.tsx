@@ -15,6 +15,14 @@ function AppShell() {
   const { session, profile, loading, t } = useAuth();
   const [activePage, setActivePage] = useState<PageKey>('dashboard');
   const [unreadCount, setUnreadCount] = useState(0);
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
+
+  useEffect(() => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') setIsPasswordRecovery(true);
+    });
+    return () => subscription.unsubscribe();
+  }, []);
 
   const loadUnread = async () => {
     if (!session?.user?.id) return;
@@ -34,6 +42,15 @@ function AppShell() {
       <div className="min-h-screen flex items-center justify-center text-slate-500 text-sm">
         {t.common.loading}
       </div>
+    );
+  }
+
+  if (isPasswordRecovery) {
+    return (
+      <AuthPage
+        initialPasswordRecovery
+        onPasswordRecoveryComplete={() => setIsPasswordRecovery(false)}
+      />
     );
   }
 
