@@ -73,14 +73,18 @@ export function AuthPage() {
         setNotice(locale === 'ar' ? 'تم تغيير كلمة المرور بنجاح. تقدر تستخدمها في تسجيل الدخول.' : 'Password updated successfully. You can now sign in with it.');
       } else if (isRegister) {
         if (password.length < 8) throw new Error(locale === 'ar' ? 'يجب أن تكون كلمة المرور 8 أحرف على الأقل' : 'Password must be at least 8 characters');
-        const options = joinByInvitation ? undefined : {
-          data: {
-            signup_mode: 'company',
-            company_name: companyName.trim(),
-            company_code: companyCode.trim().toUpperCase(),
-            full_name: fullName.trim(),
-            locale,
-          },
+        const emailRedirectTo = window.location.origin + import.meta.env.BASE_URL;
+        const options = {
+          emailRedirectTo,
+          ...(joinByInvitation ? {} : {
+            data: {
+              signup_mode: 'company',
+              company_name: companyName.trim(),
+              company_code: companyCode.trim().toUpperCase(),
+              full_name: fullName.trim(),
+              locale,
+            },
+          }),
         };
         const { data: authData, error: signUpErr } = await supabase.auth.signUp({
           email: email.trim().toLowerCase(), password, options,
