@@ -13,64 +13,101 @@ export function AuthPage() {
   const [companyCode, setCompanyCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [joinByInvitation, setJoinByInvitation] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setNotice(null);
     setSubmitting(true);
 
     try {
       if (isRegister) {
         if (password.length < 8) {
-          throw new Error(
-            locale === 'ar'
-              ? 'يجب أن تكون كلمة المرور 8 أحرف على الأقل'
-              : 'Password must be at least 8 characters'
-          );
+          throw new Error(locale === 'ar' ? 'يجب أن تكون كلمة المرور 8 أحرف على الأقل' : 'Password must be at least 8 characters');
         }
 
         const { data: authData, error: signUpErr } = await supabase.auth.signUp({
-          email: email.trim(),
+          email: email.trim().toLowerCase(),
           password,
         });
         if (signUpErr) throw signUpErr;
-        if (!authData.user) throw new Error('User creation failed');
+        if (!authData.user) throw new Error(locale === 'ar' ? 'تعذر إنشاء الحساب.' : 'Could not create account.');
 
-        const { data: compData, error: compErr } = await supabase
-          .from('companies')
-          .insert({
-            name: companyName.trim(),
-            code: companyCode.trim().toUpperCase(),
-          })
-          .select()
-          .single();
-        if (compErr) throw compErr;
+        if (joinByInvitation) {
+          if (authData.session) {
+            const { data: claimed, error: claimError } = await supabase.rpc('claim_my_invitation');
+            if (claimError) throw claimError;
+            if (claimed !== true) {
+              throw new Error(locale === 'ar'
+                ? 'لم نعثر على دعوة معلّقة لهذا البريد. تأكد من استخدام نفس البريد الذي سجّله مسؤول الموارد البشرية.'
+                : 'No pending invitation was found for this email. Use the exact email entered by HR.');
+            }
+          } else {
+            setNotice(locale === 'ar'
+              ? 'تم إنشاء طلب الحساب. افتح رسالة تأكيد البريد أولاً، ثم ارجع وسجّل الدخول بنفس البريد وكلمة المرور؛ سيتم ربطك بالشركة تلقائياً.'
+              : 'Account request created. Confirm your email first, then return and sign in with the same email and password. Your company invitation will be linked automatically.');
+          }
+        } else {
+          if (!authData.session) {
+            setNotice(locale === 'ar'
+              ? 'تم إرسال رسالة تأكيد إلى بريدك. أكّد البريد ثم سجّل الدخول، وبعدها أعد إنشاء حساب الشركة.'
+              : 'A confirmation email was sent. Confirm your email and sign in, then restart company setup.');
+            return;
+          }
 
-        const { error: profErr } = await supabase.from('profiles').insert({
-          id: authData.user.id,
-          company_id: compData.id,
-          role: 'hr',
-          full_name: fullName.trim(),
-          email: email.trim(),
-          locale,
-        });
-        if (profErr) throw profErr;
+          const { data: compData, error: compErr } = await supabase
+            .from('companies')
+            .insert({ name: companyName.trim(), code: companyCode.trim().toUpperCase() })
+            .select()
+            .single();
+          if (compErr) throw compErr;
 
-        await refreshProfile();
+          const { error: profErr } = await supabase.from('profiles').insert({
+            id: authData.user.id,
+            company_id: compData.id,
+            role: 'hr',
+            full_name: fullName.trim(),
+            email: email.trim().toLowerCase(),
+            locale,
+          });
+          if (profErr) throw profErr;
+          await refreshProfile();
+        }
       } else {
-        const { error: signInErr } = await supabase.auth.signInWithPassword({
-          email: email.trim(),
+        const { data: signInData, error: signInErr } = await supabase.auth.signInWithPassword({
+          email: email.trim().toLowerCase(),
           password,
         });
         if (signInErr) throw signInErr;
+
+        const { data: profileRow, error: profileError } = await supabase
+          .from('profiles').select('id').eq('id', signInData.user.id).maybeSingle();
+        if (profileError) throw profileError;
+        if (!profileRow) {
+          const { data: claimed, error: claimError } = await supabase.rpc('claim_my_invitation');
+          if (claimError) throw claimError;
+          if (claimed !== true) {
+            throw new Error(locale === 'ar'
+              ? 'تم تسجيل الدخول لكن لا يوجد ملف موظف أو دعوة صالحة لهذا البريد. تواصل مع مسؤول الموارد البشرية ليتأكد من بريدك.'
+              : 'Signed in, but no employee profile or valid invitation is linked to this email. Ask HR to verify your email.');
+          }
+        }
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Authentication error');
+      const message = err instanceof Error ? err.message : 'Authentication error';
+      if (message.includes('Invalid login credentials')) {
+        setError(locale === 'ar' ? 'البريد الإلكتروني أو كلمة المرور غير صحيحة.' : 'Email or password is incorrect.');
+      } else if (message.includes('Email not confirmed')) {
+        setError(locale === 'ar' ? 'أكد بريدك الإلكتروني من الرسالة التي وصلتك ثم حاول تسجيل الدخول.' : 'Confirm your email from the message we sent, then sign in again.');
+      } else {
+        setError(message);
+      }
     } finally {
       setSubmitting(false);
     }
   };
-
   return (
     <div className="min-h-screen flex items-center justify-center bg-slate-100 p-4">
       <div className="w-full max-w-md bg-white rounded-2xl shadow-lg border border-slate-200 p-6 sm:p-8">
@@ -94,12 +131,29 @@ export function AuthPage() {
         </h1>
 
         {error && (
-          <div className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
+          <div className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm" role="alert">
             {error}
           </div>
         )}
+        {notice && (
+          <div className="mb-4 p-3 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-700 text-sm" role="status">
+            {notice}
+          </div>
+        )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-4">          {isRegister && (
+            <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1">
+              <button type="button" onClick={() => { setJoinByInvitation(false); setNotice(null); setError(null); }}
+                className={!joinByInvitation ? 'rounded-lg px-2 py-2 text-xs font-semibold bg-white text-indigo-700 shadow-sm' : 'rounded-lg px-2 py-2 text-xs font-semibold text-slate-600'}>
+                {locale === 'ar' ? 'إنشاء شركة جديدة' : 'Create a company'}
+              </button>
+              <button type="button" onClick={() => { setJoinByInvitation(true); setNotice(null); setError(null); }}
+                className={joinByInvitation ? 'rounded-lg px-2 py-2 text-xs font-semibold bg-white text-indigo-700 shadow-sm' : 'rounded-lg px-2 py-2 text-xs font-semibold text-slate-600'}>
+                {locale === 'ar' ? 'الانضمام بدعوة' : 'Join by invitation'}
+              </button>
+            </div>
+          )}
+
           {isRegister && (
             <>
               <div>
@@ -192,6 +246,8 @@ export function AuthPage() {
           type="button"
           onClick={() => {
             setError(null);
+            setNotice(null);
+            setJoinByInvitation(false);
             setIsRegister((prev) => !prev);
           }}
           className="mt-4 w-full text-center text-sm text-indigo-600 hover:underline"
