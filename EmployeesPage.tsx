@@ -245,8 +245,7 @@ export function EmployeesPage() {
             <div className="grid grid-cols-2 gap-2">
               <input
                 type="text"
-                required
-                placeholder={locale === 'ar' ? 'كود الموظف' : 'Code'}
+                placeholder={locale === 'ar' ? 'كود الموظف (تلقائي)' : 'Employee code (automatic)'}
                 value={empForm.employee_code}
                 onChange={(e) => setEmpForm({ ...empForm, employee_code: e.target.value })}
                 className="px-3 py-1.5 rounded-lg border border-slate-300 text-sm"
@@ -271,8 +270,7 @@ export function EmployeesPage() {
             <div className="grid grid-cols-2 gap-2">
               <input
                 type="text"
-                required
-                placeholder={locale === 'ar' ? 'المسمى الوظيفي' : 'Job Title'}
+                placeholder={locale === 'ar' ? 'المسمى الوظيفي (اختياري)' : 'Job Title (optional)'}
                 value={empForm.job_title}
                 onChange={(e) => setEmpForm({ ...empForm, job_title: e.target.value })}
                 className="px-3 py-1.5 rounded-lg border border-slate-300 text-sm"
