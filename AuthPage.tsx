@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Building2, Globe, Lock, Mail, User } from 'lucide-react';
 import { supabase } from './supabase';
 import { useAuth } from './AuthContext';
@@ -15,6 +15,46 @@ export function AuthPage() {
   const [submitting, setSubmitting] = useState(false);
   const [joinByInvitation, setJoinByInvitation] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [resetBusy, setResetBusy] = useState(false);
+
+  useEffect(() => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setIsPasswordRecovery(true);
+        setIsRegister(false);
+        setError(null);
+        setNotice(locale === 'ar' ? 'اكتب كلمة المرور الجديدة وأكدها.' : 'Enter and confirm your new password.');
+      }
+    });
+    return () => subscription.unsubscribe();
+  }, [locale]);
+
+  const sendPasswordReset = async () => {
+    if (!email.trim()) {
+      setError(locale === 'ar' ? 'اكتب بريدك الإلكتروني أولاً.' : 'Enter your email address first.');
+      return;
+    }
+    setError(null);
+    setNotice(null);
+    setResetBusy(true);
+    try {
+      const redirectTo = window.location.origin + import.meta.env.BASE_URL;
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(
+        email.trim().toLowerCase(),
+        { redirectTo }
+      );
+      if (resetError) throw resetError;
+      setNotice(locale === 'ar'
+        ? 'لو البريد مسجل، هتوصلك رسالة لإعادة تعيين كلمة المرور. افتحها من نفس الجهاز أو المتصفح.'
+        : 'If this email is registered, a password reset message will be sent. Open it in the same browser or device.');
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Password reset failed');
+    } finally {
+      setResetBusy(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -22,7 +62,7 @@ export function AuthPage() {
     setNotice(null);
     setSubmitting(true);
     try {
-      if (isRegister) {
+      if (isPasswordRecovery) {\n        if (password.length < 8) throw new Error(locale === 'ar' ? 'كلمة المرور الجديدة يجب أن تكون 8 أحرف على الأقل.' : 'The new password must be at least 8 characters.');\n        if (password !== confirmPassword) throw new Error(locale === 'ar' ? 'تأكيد كلمة المرور غير مطابق.' : 'Password confirmation does not match.');\n        const { error: updateError } = await supabase.auth.updateUser({ password });\n        if (updateError) throw updateError;\n        setIsPasswordRecovery(false);\n        setConfirmPassword('');\n        setPassword('');\n        setNotice(locale === 'ar' ? 'تم تغيير كلمة المرور بنجاح. تقدر تستخدمها في تسجيل الدخول.' : 'Password updated successfully. You can now sign in with it.');\n      } else if (isRegister) {
         if (password.length < 8) throw new Error(locale === 'ar' ? 'يجب أن تكون كلمة المرور 8 أحرف على الأقل' : 'Password must be at least 8 characters');
         const options = joinByInvitation ? undefined : {
           data: {
@@ -97,7 +137,7 @@ export function AuthPage() {
         </div>
 
         <h1 className="text-lg font-bold text-slate-800 mb-4">
-          {isRegister ? t.auth.register : t.auth.login}
+          {isPasswordRecovery ? (locale === 'ar' ? 'تعيين كلمة مرور جديدة' : 'Set a new password') : isRegister ? t.auth.register : t.auth.login}
         </h1>
 
         {error && (
@@ -189,7 +229,7 @@ export function AuthPage() {
 
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">
-              {t.auth.password}
+              {isPasswordRecovery ? (locale === 'ar' ? 'كلمة المرور الجديدة' : 'New password') : t.auth.password}
             </label>
             <div className="relative">
               <Lock className="w-4 h-4 text-slate-400 absolute top-3 start-3" />
@@ -201,6 +241,17 @@ export function AuthPage() {
                 onChange={(e) => setPassword(e.target.value)}
                 className="w-full ps-9 pe-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm"
               />
+              {isPasswordRecovery && (
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder={locale === 'ar' ? 'تأكيد كلمة المرور الجديدة' : 'Confirm new password'}
+                  className="mt-2 w-full px-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm"
+                />
+              )}
             </div>
           </div>
 
@@ -209,10 +260,26 @@ export function AuthPage() {
             disabled={submitting}
             className="w-full py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm transition disabled:opacity-50"
           >
-            {submitting ? t.common.loading : isRegister ? t.auth.register : t.auth.login}
+            {submitting ? t.common.loading : isPasswordRecovery ? (locale === 'ar' ? 'حفظ كلمة المرور' : 'Save password') : isRegister ? t.auth.register : t.auth.login}
           </button>
         </form>
 
+        {!isRegister && !isPasswordRecovery && (
+          <button
+            type="button"
+            onClick={sendPasswordReset}
+            disabled={resetBusy}
+            className="mt-3 w-full text-center text-sm text-indigo-600 hover:underline disabled:opacity-50"
+          >
+            {resetBusy ? (locale === 'ar' ? 'جارٍ إرسال الرابط...' : 'Sending reset link...') : (locale === 'ar' ? 'نسيت كلمة المرور؟' : 'Forgot password?')}
+          </button>
+        )}
+        {isPasswordRecovery && (
+          <button type="button" onClick={() => { setIsPasswordRecovery(false); setConfirmPassword(''); setPassword(''); setError(null); setNotice(null); }}
+            className="mt-3 w-full text-center text-sm text-indigo-600 hover:underline">
+            {locale === 'ar' ? 'العودة لتسجيل الدخول' : 'Back to login'}
+          </button>
+        )}
         <button
           type="button"
           onClick={() => {
