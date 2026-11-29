@@ -38,6 +38,11 @@ export function AuthPage() {
         });
         if (signUpErr) throw signUpErr;
         if (!authData.user) throw new Error(locale === 'ar' ? 'تعذر إنشاء الحساب.' : 'Could not create account.');
+        if (authData.session && !joinByInvitation) {
+          const { data: companyReady, error: companyError } = await supabase.rpc('claim_company_onboarding');
+          if (companyError) throw companyError;
+          if (companyReady !== true) throw new Error(locale === 'ar' ? 'تعذر تجهيز حساب الشركة.' : 'Could not complete company setup.');
+        }
         if (!authData.session) {
           setNotice(joinByInvitation
             ? (locale === 'ar' ? 'تم إنشاء طلب الحساب. افتح رسالة تأكيد البريد أولاً، ثم ارجع وسجّل الدخول بنفس البريد وكلمة المرور؛ سيتم ربطك بالشركة تلقائياً.' : 'Account request created. Confirm your email, then sign in with the same email and password. Your invitation will be linked automatically.')
@@ -52,6 +57,8 @@ export function AuthPage() {
           email: email.trim().toLowerCase(), password,
         });
         if (signInErr) throw signInErr;
+        const { error: onboardingError } = await supabase.rpc('claim_company_onboarding');
+        if (onboardingError) throw onboardingError;
         setNotice(locale === 'ar'
           ? 'تم تسجيل الدخول. جارٍ تجهيز صلاحيات حسابك...' 
           : 'Signed in. Preparing your account access...');
