@@ -15,7 +15,7 @@ https://weedinginvite9-cloud.github.io/HR/
 
 يستخدم التطبيق هذا العنوان لتوجيه رسائل تأكيد البريد الإلكتروني وإعادة تعيين كلمة المرور إلى مسار GitHub Pages الصحيح. يجب أن يكون العنوان موجودًا في قائمة Redirect URLs المسموح بها.
 
-من إعدادات **Authentication → Security and Protection** فعّل حماية كلمات المرور المسرّبة (Leaked Password Protection) إن كانت متاحة في الخطة.
+من **Authentication → Providers → Email** راجع إعدادات قوة كلمة المرور. حماية كلمات المرور المسرّبة (Leaked Password Protection) متاحة في خطة Pro وما فوق؛ فعّلها إذا كانت خطتك تدعمها.
 
 ## إعداد البريد الإلكتروني
 
