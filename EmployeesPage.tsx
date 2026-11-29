@@ -15,6 +15,8 @@ export function EmployeesPage() {
   const [geofenceRadius, setGeofenceRadius] = useState(150);
   const [geofenceBusy, setGeofenceBusy] = useState(false);
   const [geofenceMessage, setGeofenceMessage] = useState('');
+  const [employeeInviteBusy, setEmployeeInviteBusy] = useState(false);
+  const [employeeInviteMessage, setEmployeeInviteMessage] = useState('');
 
   // Forms
   const [deptName, setDeptName] = useState('');
@@ -26,6 +28,7 @@ export function EmployeesPage() {
   });
   const [empForm, setEmpForm] = useState({
     employee_code: '',
+    email: '',
     full_name: '',
     job_title: '',
     phone: '',
@@ -115,27 +118,48 @@ export function EmployeesPage() {
 
   const addEmployee = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!company) return;
-    await supabase.from('employees').insert({
-      company_id: company.id,
-      employee_code: empForm.employee_code.trim(),
-      full_name: empForm.full_name.trim(),
-      job_title: empForm.job_title.trim(),
-      phone: empForm.phone.trim() || null,
-      department_id: empForm.department_id || null,
-      shift_id: empForm.shift_id || null,
-    });
-    setEmpForm({
-      employee_code: '',
-      full_name: '',
-      job_title: '',
-      phone: '',
-      department_id: '',
-      shift_id: '',
-    });
-    loadData();
-  };
+    if (!company || employeeInviteBusy) return;
+    setEmployeeInviteBusy(true);
+    setEmployeeInviteMessage('');
+    try {
+      const { data: employeeId, error: createError } = await supabase.rpc('create_employee_with_invitation', {
+        p_employee_code: empForm.employee_code.trim() || null,
+        p_full_name: empForm.full_name.trim(),
+        p_job_title: empForm.job_title.trim(),
+        p_email: empForm.email.trim().toLowerCase(),
+        p_phone: empForm.phone.trim() || null,
+        p_department_id: empForm.department_id || null,
+        p_shift_id: empForm.shift_id || null,
+      });
+      if (createError) throw createError;
+      if (!employeeId) throw new Error(locale === 'ar' ? 'لم يتم إنشاء الموظف.' : 'Employee could not be created.');
 
+      setEmpForm({ employee_code: '', email: '', full_name: '', job_title: '', phone: '', department_id: '', shift_id: '' });
+      await loadData();
+
+      const { data: mailResult, error: mailError } = await supabase.functions.invoke('send-employee-invitation', {
+        body: { employee_id: employeeId },
+      });
+
+      if (mailError || mailResult?.email_sent !== true) {
+        const reason = mailResult?.reason || mailError?.message;
+        setEmployeeInviteMessage(locale === 'ar'
+          ? 'تم إنشاء الموظف والدعوة، لكن تعذّر إرسال البريد الإلكتروني.' + (reason ? ' السبب: ' + reason : '')
+          : 'Employee and invitation were created, but email could not be sent.' + (reason ? ' Reason: ' + reason : ''));
+      } else {
+        setEmployeeInviteMessage(locale === 'ar'
+          ? 'تم إنشاء الموظف وإرسال دعوة الحساب إلى بريده الإلكتروني.'
+          : 'Employee created and account invitation email sent.');
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '';
+      setEmployeeInviteMessage(locale === 'ar'
+        ? 'تعذرت إضافة الموظف: ' + (message || 'حاول مرة أخرى.')
+        : 'Employee could not be added: ' + (message || 'Please try again.'));
+    } finally {
+      setEmployeeInviteBusy(false);
+    }
+  };
   const filtered = employees.filter(
     (emp) =>
       emp.full_name.toLowerCase().includes(search.toLowerCase()) ||
@@ -236,6 +260,14 @@ export function EmployeesPage() {
                 className="px-3 py-1.5 rounded-lg border border-slate-300 text-sm"
               />
             </div>
+            <input
+              type="email"
+              required
+              placeholder={locale === 'ar' ? 'البريد الإلكتروني للموظف' : 'Employee email'}
+              value={empForm.email}
+              onChange={(e) => setEmpForm({ ...empForm, email: e.target.value })}
+              className="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-sm"
+            />
             <div className="grid grid-cols-2 gap-2">
               <input
                 type="text"
@@ -279,13 +311,18 @@ export function EmployeesPage() {
                 ))}
               </select>
             </div>
+            {employeeInviteMessage && (
+              <p className="text-xs text-indigo-700" role="status">{employeeInviteMessage}</p>
+            )}
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium"
+              disabled={employeeInviteBusy}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium disabled:opacity-50"
             >
-              <Plus className="w-4 h-4" /> {t.common.add}
-            </button>
-          </form>
+              <Plus className="w-4 h-4" /> {employeeInviteBusy
+                ? (locale === 'ar' ? 'جارٍ الإضافة وإرسال الدعوة...' : 'Adding and sending invitation...')
+                : (locale === 'ar' ? 'إضافة وإرسال الدعوة' : 'Add & send invitation')}
+            </button>          </form>
 
           {/* Cafe attendance geofence */}
           <section className="lg:col-span-3 bg-white p-4 rounded-2xl border border-indigo-100 space-y-3">
