@@ -3,7 +3,15 @@ import { Building2, Globe, Lock, Mail, User } from 'lucide-react';
 import { supabase } from './supabase';
 import { useAuth } from './AuthContext';
 
-export function AuthPage() {
+interface AuthPageProps {
+  initialPasswordRecovery?: boolean;
+  onPasswordRecoveryComplete?: () => void;
+}
+
+export function AuthPage({
+  initialPasswordRecovery = false,
+  onPasswordRecoveryComplete,
+}: AuthPageProps) {
   const { t, locale, setLocale } = useAuth();
   const [isRegister, setIsRegister] = useState(false);
   const [email, setEmail] = useState('');
@@ -15,11 +23,15 @@ export function AuthPage() {
   const [submitting, setSubmitting] = useState(false);
   const [joinByInvitation, setJoinByInvitation] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState(initialPasswordRecovery);
   const [confirmPassword, setConfirmPassword] = useState('');
   const [resetBusy, setResetBusy] = useState(false);
 
   useEffect(() => {
+    if (initialPasswordRecovery) {
+      setIsPasswordRecovery(true);
+      setIsRegister(false);
+    }
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
       if (event === 'PASSWORD_RECOVERY') {
         setIsPasswordRecovery(true);
@@ -29,7 +41,7 @@ export function AuthPage() {
       }
     });
     return () => subscription.unsubscribe();
-  }, [locale]);
+  }, [locale, initialPasswordRecovery]);
 
   const sendPasswordReset = async () => {
     if (!email.trim()) {
@@ -68,6 +80,7 @@ export function AuthPage() {
         const { error: updateError } = await supabase.auth.updateUser({ password });
         if (updateError) throw updateError;
         setIsPasswordRecovery(false);
+        onPasswordRecoveryComplete?.();
         setConfirmPassword('');
         setPassword('');
         setNotice(locale === 'ar' ? 'تم تغيير كلمة المرور بنجاح. تقدر تستخدمها في تسجيل الدخول.' : 'Password updated successfully. You can now sign in with it.');
