@@ -26,6 +26,8 @@ export function AuthPage({
   const [isPasswordRecovery, setIsPasswordRecovery] = useState(initialPasswordRecovery);
   const [confirmPassword, setConfirmPassword] = useState('');
   const [resetBusy, setResetBusy] = useState(false);
+  const [canResendConfirmation, setCanResendConfirmation] = useState(false);
+  const [resendBusy, setResendBusy] = useState(false);
 
   useEffect(() => {
     if (initialPasswordRecovery) {
@@ -65,6 +67,33 @@ export function AuthPage({
       setError(error instanceof Error ? error.message : 'Password reset failed');
     } finally {
       setResetBusy(false);
+    }
+  };
+
+  const resendConfirmation = async () => {
+    if (!email.trim()) {
+      setError(locale === 'ar' ? 'اكتب البريد الإلكتروني أولاً.' : 'Enter your email address first.');
+      return;
+    }
+    setError(null);
+    setNotice(null);
+    setResendBusy(true);
+    try {
+      const emailRedirectTo = window.location.origin + import.meta.env.BASE_URL;
+      const { error: resendError } = await supabase.auth.resend({
+        type: 'signup',
+        email: email.trim().toLowerCase(),
+        options: { emailRedirectTo },
+      });
+      if (resendError) throw resendError;
+      setCanResendConfirmation(false);
+      setNotice(locale === 'ar'
+        ? 'تم إرسال رسالة تأكيد جديدة. افتح أحدث رسالة واضغط الرابط مرة واحدة.'
+        : 'A new confirmation email was sent. Open the newest message and use its link once.');
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Could not resend confirmation email');
+    } finally {
+      setResendBusy(false);
     }
   };
 
@@ -133,8 +162,9 @@ export function AuthPage({
       const message = err instanceof Error ? err.message : 'Authentication error';
       if (message.includes('Invalid login credentials')) {
         setError(locale === 'ar' ? 'البريد الإلكتروني أو كلمة المرور غير صحيحة.' : 'Email or password is incorrect.');
-      } else if (message.includes('Email not confirmed')) {
-        setError(locale === 'ar' ? 'أكد بريدك الإلكتروني من الرسالة التي وصلتك ثم حاول تسجيل الدخول.' : 'Confirm your email from the message we sent, then sign in again.');
+      } else if (message.includes('Email not confirmed') || message.includes('email_not_confirmed')) {
+        setCanResendConfirmation(true);
+        setError(locale === 'ar' ? 'البريد لم يتم تأكيده بعد. افتح رسالة التأكيد أو أعد إرسال رسالة جديدة.' : 'Your email is not confirmed yet. Open the confirmation email or send a new one.');
       } else if (message.includes('COMPANY_CODE_ALREADY_EXISTS')) {
         setError(locale === 'ar' ? 'كود الشركة مستخدم بالفعل. اختر كوداً آخر.' : 'That company code is already in use. Choose another.');
       } else {
@@ -247,7 +277,7 @@ export function AuthPage({
                 type="email"
                 required
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => { setEmail(e.target.value); setCanResendConfirmation(false); }}
                 className="w-full ps-9 pe-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm"
               />
             </div>
@@ -289,6 +319,19 @@ export function AuthPage({
             {submitting ? t.common.loading : isPasswordRecovery ? (locale === 'ar' ? 'حفظ كلمة المرور' : 'Save password') : isRegister ? t.auth.register : t.auth.login}
           </button>
         </form>
+
+        {canResendConfirmation && !isRegister && !isPasswordRecovery && (
+          <button
+            type="button"
+            onClick={resendConfirmation}
+            disabled={resendBusy}
+            className="mt-3 w-full text-center text-sm text-indigo-600 hover:underline disabled:opacity-50"
+          >
+            {resendBusy
+              ? (locale === 'ar' ? 'جارٍ إعادة إرسال رسالة التأكيد...' : 'Resending confirmation email...')
+              : (locale === 'ar' ? 'إعادة إرسال رسالة تأكيد البريد' : 'Resend confirmation email')}
+          </button>
+        )}
 
         {!isRegister && !isPasswordRecovery && (
           <button
