@@ -7,7 +7,7 @@ import { AttendanceLog, AttendanceStatus, Employee } from './database';
 export function AttendancePage() {
   const { profile, company, employee, t, locale } = useAuth();
   const isHrOrManager = profile?.role === 'hr' || profile?.role === 'manager';
-  const geofenceReady = company?.geofence_latitude != null && company?.geofence_longitude != null;
+  const geofenceReady = company?.geofence_enabled !== false && company?.geofence_latitude != null && company?.geofence_longitude != null;
   const [attendanceBusy, setAttendanceBusy] = useState(false);
   const [attendanceMessage, setAttendanceMessage] = useState('');
 
@@ -66,6 +66,8 @@ export function AttendancePage() {
       const message = error instanceof Error ? error.message : '';
       if (message.includes('OUTSIDE_GEOFENCE')) {
         setAttendanceMessage(locale === 'ar' ? 'أنت خارج النطاق الجغرافي للكافيه. لا يمكن تسجيل الحضور أو الانصراف من هذا المكان.' : 'You are outside the cafe geofence. Attendance cannot be recorded from this location.');
+      } else if (message.includes('GEOFENCE_DISABLED')) {
+        setAttendanceMessage(locale === 'ar' ? 'نطاق الحضور غير مفعّل. تواصل مع الموارد البشرية لضبط موقع الكافيه.' : 'The attendance geofence is disabled. Ask HR to configure the cafe location.');
       } else if (message.includes('GEOFENCE_NOT_CONFIGURED')) {
         setAttendanceMessage(locale === 'ar' ? 'لم تحدد الموارد البشرية موقع الكافيه بعد.' : 'The cafe geofence has not been configured.');
       } else if (message.includes('LOCATION_ACCURACY_TOO_LOW') || message.includes('دقة الموقع ضعيفة')) {
