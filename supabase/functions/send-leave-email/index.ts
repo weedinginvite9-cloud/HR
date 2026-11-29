@@ -56,7 +56,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const { data: leave, error: leaveError } = await userClient.from("leave_requests")
-      .select("id, company_id, employee_id, leave_type, start_date, end_date, days_count, status, reviewed_by")
+      .select("id, company_id, employee_id, leave_type, start_date, end_date, days_count, status, reviewed_by, medical_certificate_path")
       .eq("id", requestId).maybeSingle();
     if (leaveError || !leave || leave.company_id !== actor.company_id) {
       console.error("Leave lookup failed:", leaveError?.message || "not found");
@@ -78,14 +78,28 @@ Deno.serve(async (req: Request) => {
     let recipient = "";
     let title = "";
     let body = "";
+    let certificateUrl = "";
 
     if (event === "submitted") {
       if (actor.role !== "employee" || employee.profile_id !== actor.id || leave.status !== "pending") {
         return json({ error: "Not allowed to notify this request" }, 403);
       }
       recipient = company?.hr_notification_email || "";
+      if (!recipient) {
+        const { data: hrProfile } = await userClient.from("profiles")
+          .select("email").eq("company_id", leave.company_id).eq("role", "hr")
+          .order("created_at", { ascending: true }).limit(1).maybeSingle();
+        recipient = hrProfile?.email || "";
+      }
       title = "طلب إجازة جديد";
       body = `قام ${employee.full_name} بتقديم طلب ${leave.leave_type} من ${leave.start_date} إلى ${leave.end_date}.`;
+      if (leave.medical_certificate_path) {
+        const { data: signedFile, error: signedFileError } = await userClient.storage
+          .from("medical-certificates")
+          .createSignedUrl(leave.medical_certificate_path, 24 * 60 * 60);
+        if (!signedFileError && signedFile?.signedUrl) certificateUrl = signedFile.signedUrl;
+        else console.error("Could not create medical certificate link:", signedFileError?.message || "unknown error");
+      }
     } else {
       if (!["hr", "manager"].includes(actor.role) || leave.reviewed_by !== actor.id || !employee.profile_id) {
         return json({ error: "Not allowed to notify this review" }, 403);
@@ -144,7 +158,10 @@ Deno.serve(async (req: Request) => {
       : configuredAppUrl;
     const safeTitle = escapeHtml(title);
     const safeBody = escapeHtml(body);
-    const html = `<div style="font-family:Arial,sans-serif;line-height:1.7"><h2>${safeTitle}</h2><p>${safeBody}</p><p><a href="${appUrl}">فتح نظام الإدارة</a></p></div>`;
+    const certificateHtml = certificateUrl
+      ? `<p><a href="${escapeHtml(certificateUrl)}">عرض الشهادة الطبية (الرابط صالح لمدة 24 ساعة)</a></p>`
+      : "";
+    const html = `<div style="font-family:Arial,sans-serif;line-height:1.7"><h2>${safeTitle}</h2><p>${safeBody}</p>${certificateHtml}<p><a href="${appUrl}">فتح نظام الإدارة</a></p></div>`;
     const emailResponse = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {
