@@ -1,12 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { LogIn, LogOut } from 'lucide-react';
-import { supabase } from '../lib/supabase';
-import { useAuth } from '../contexts/AuthContext';
-import { AttendanceLog, AttendanceStatus, Employee } from '../types/database';
+import { supabase } from './supabase';
+import { useAuth } from './AuthContext';
+import { AttendanceLog, AttendanceStatus, Employee } from './database';
 
 export function AttendancePage() {
   const { profile, company, employee, t, locale } = useAuth();
   const isHrOrManager = profile?.role === 'hr' || profile?.role === 'manager';
+  const geofenceReady = company?.geofence_latitude != null && company?.geofence_longitude != null;
+  const [attendanceBusy, setAttendanceBusy] = useState(false);
+  const [attendanceMessage, setAttendanceMessage] = useState('');
 
   const [logs, setLogs] = useState<AttendanceLog[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
@@ -32,32 +35,53 @@ export function AttendancePage() {
     loadData();
   }, []);
 
-  const handleCheckIn = async () => {
-    if (!company || !employee) return;
-    const today = new Date().toISOString().slice(0, 10);
-    await supabase.from('attendance_logs').upsert(
-      {
-        company_id: company.id,
-        employee_id: employee.id,
-        work_date: today,
-        check_in: new Date().toISOString(),
-        status: 'missing_punch',
-      },
-      { onConflict: 'employee_id,work_date' }
-    );
-    loadData();
+  const recordAttendance = async (action: 'employee_check_in' | 'employee_check_out') => {
+    if (!employee || !company) return;
+    if (!geofenceReady) {
+      setAttendanceMessage(locale === 'ar' ? 'لم تحدد الموارد البشرية موقع الكافيه بعد.' : 'HR has not configured the cafe location yet.');
+      return;
+    }
+    if (!navigator.geolocation) {
+      setAttendanceMessage(locale === 'ar' ? 'المتصفح لا يدعم تحديد الموقع.' : 'This browser does not support location access.');
+      return;
+    }
+    setAttendanceBusy(true);
+    setAttendanceMessage('');
+    try {
+      const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: true, timeout: 20000, maximumAge: 0
+        });
+      });
+      const { latitude, longitude, accuracy } = position.coords;
+      const { error } = await supabase.rpc(action, {
+        p_latitude: latitude,
+        p_longitude: longitude,
+        p_accuracy_m: accuracy
+      });
+      if (error) throw error;
+      setAttendanceMessage(locale === 'ar' ? 'تم تسجيل العملية بنجاح.' : 'Attendance action recorded successfully.');
+      await loadData();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '';
+      if (message.includes('OUTSIDE_GEOFENCE')) {
+        setAttendanceMessage(locale === 'ar' ? 'أنت خارج النطاق الجغرافي للكافيه. لا يمكن تسجيل الحضور أو الانصراف من هذا المكان.' : 'You are outside the cafe geofence. Attendance cannot be recorded from this location.');
+      } else if (message.includes('GEOFENCE_NOT_CONFIGURED')) {
+        setAttendanceMessage(locale === 'ar' ? 'لم تحدد الموارد البشرية موقع الكافيه بعد.' : 'The cafe geofence has not been configured.');
+      } else if (message.includes('LOCATION_ACCURACY_TOO_LOW') || message.includes('دقة الموقع ضعيفة')) {
+        setAttendanceMessage(locale === 'ar' ? 'دقة تحديد الموقع غير كافية. فعّل GPS وحاول مرة أخرى.' : 'Location accuracy is insufficient. Enable GPS and retry.');
+      } else if ('code' in (error as object) && (error as GeolocationPositionError).code === 1) {
+        setAttendanceMessage(locale === 'ar' ? 'يجب السماح للموقع بالوصول إلى GPS لتسجيل الحضور.' : 'Allow location access to record attendance.');
+      } else {
+        setAttendanceMessage(locale === 'ar' ? 'تعذر تسجيل العملية. تأكد من الموقع وحاول مرة أخرى.' : 'Attendance could not be recorded. Check your location and try again.');
+      }
+    } finally {
+      setAttendanceBusy(false);
+    }
   };
 
-  const handleCheckOut = async () => {
-    if (!employee) return;
-    const today = new Date().toISOString().slice(0, 10);
-    await supabase
-      .from('attendance_logs')
-      .update({ check_out: new Date().toISOString(), status: 'present' })
-      .eq('employee_id', employee.id)
-      .eq('work_date', today);
-    loadData();
-  };
+  const handleCheckIn = () => recordAttendance('employee_check_in');
+  const handleCheckOut = () => recordAttendance('employee_check_out');
 
   const handleManualSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -85,6 +109,7 @@ export function AttendancePage() {
         <div className="bg-white p-4 rounded-2xl border border-slate-200 flex flex-wrap items-center gap-3">
           <button
             type="button"
+            disabled={attendanceBusy || !geofenceReady}
             onClick={handleCheckIn}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold"
           >
@@ -93,12 +118,19 @@ export function AttendancePage() {
           </button>
           <button
             type="button"
+            disabled={attendanceBusy || !geofenceReady}
             onClick={handleCheckOut}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold disabled:opacity-50"
           >
             <LogOut className="w-4 h-4" />
             {locale === 'ar' ? 'تسجيل انصراف' : 'Check Out'}
           </button>
+          <p className="basis-full text-xs text-slate-500">
+            {geofenceReady
+              ? (locale === 'ar' ? `النطاق المسموح: ${company?.geofence_radius_m || 150} متر من موقع الكافيه.` : `Allowed range: ${company?.geofence_radius_m || 150} meters from the cafe.`)
+              : (locale === 'ar' ? 'تسجيل الحضور متاح بعد أن تحدد الموارد البشرية موقع الكافيه.' : 'Attendance is available after HR configures the cafe location.')}
+          </p>
+          {attendanceMessage && <p className="basis-full text-sm text-indigo-700" role="status">{attendanceMessage}</p>}
         </div>
       )}
 

@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Check, X } from 'lucide-react';
-import { supabase } from '../lib/supabase';
-import { useAuth } from '../contexts/AuthContext';
-import { Employee, LeaveRequest, RequestStatus } from '../types/database';
+import { supabase } from './supabase';
+import { useAuth } from './AuthContext';
+import { Employee, LeaveRequest, RequestStatus } from './database';
 
 export function LeavesPage() {
   const { profile, company, employee, t, locale } = useAuth();

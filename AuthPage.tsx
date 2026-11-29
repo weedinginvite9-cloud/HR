@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Building2, Globe, Lock, Mail, User } from 'lucide-react';
-import { supabase } from '../lib/supabase';
-import { useAuth } from '../contexts/AuthContext';
+import { supabase } from './supabase';
+import { useAuth } from './AuthContext';
 
 export function AuthPage() {
   const { t, locale, setLocale, refreshProfile } = useAuth();

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { CheckCheck } from 'lucide-react';
-import { supabase } from '../lib/supabase';
-import { useAuth } from '../contexts/AuthContext';
-import { NotificationItem } from '../types/database';
+import { supabase } from './supabase';
+import { useAuth } from './AuthContext';
+import { NotificationItem } from './database';
 
 export function NotificationsPage({ onUpdated }: { onUpdated: () => void }) {
   const { t, locale } = useAuth();

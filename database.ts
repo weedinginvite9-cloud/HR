@@ -9,6 +9,12 @@ export interface Company {
   name: string;
   code: string;
   created_at: string;
+  timezone?: string;
+  hr_notification_email?: string | null;
+  geofence_latitude?: number | null;
+  geofence_longitude?: number | null;
+  geofence_radius_m?: number;
+  geofence_enabled?: boolean;
 }
 
 export interface Profile {

@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react';
-import { AuthProvider, useAuth } from './contexts/AuthContext';
-import { AuthPage } from './components/AuthPage';
-import { Layout, PageKey } from './components/Layout';
-import { DashboardPage } from './pages/DashboardPage';
-import { EmployeesPage } from './pages/EmployeesPage';
-import { AttendancePage } from './pages/AttendancePage';
-import { LeavesPage } from './pages/LeavesPage';
-import { PayrollPage } from './pages/PayrollPage';
-import { ReportsPage } from './pages/ReportsPage';
-import { NotificationsPage } from './pages/NotificationsPage';
-import { supabase } from './lib/supabase';
+import { AuthProvider, useAuth } from './AuthContext';
+import { AuthPage } from './AuthPage';
+import { Layout, PageKey } from './Layout';
+import { DashboardPage } from './DashboardPage';
+import { EmployeesPage } from './EmployeesPage';
+import { AttendancePage } from './AttendancePage';
+import { LeavesPage } from './LeavesPage';
+import { PayrollPage } from './PayrollPage';
+import { ReportsPage } from './ReportsPage';
+import { NotificationsPage } from './NotificationsPage';
+import { supabase } from './supabase';
 
 function AppShell() {
   const { session, profile, loading, t } = useAuth();

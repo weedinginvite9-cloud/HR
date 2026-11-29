@@ -1,13 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { supabase } from '../lib/supabase';
-import { useAuth } from '../contexts/AuthContext';
+import { supabase } from './supabase';
+import { useAuth } from './AuthContext';
 import {
   AdjustmentType,
   Employee,
   PayrollAdjustment,
   PayrollItem,
   PayrollRun,
-} from '../types/database';
+} from './database';
 
 export function PayrollPage() {
   const { profile, company, t, locale } = useAuth();

@@ -1,8 +1,8 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { Session } from '@supabase/supabase-js';
-import { supabase } from '../lib/supabase';
-import { Company, Employee, Profile } from '../types/database';
-import { Locale, translations } from '../i18n/translations';
+import { supabase } from './supabase';
+import { Company, Employee, Profile } from './database';
+import { Locale, translations } from './translations';
 
 interface AuthContextValue {
   session: Session | null;
@@ -34,6 +34,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const loadUserContext = async (userId: string) => {
+    // Existing employees claim their pending company invitation after confirming/signing in.
+    await supabase.rpc('claim_my_invitation');
+
     const { data: prof } = await supabase
       .from('profiles')
       .select('*')

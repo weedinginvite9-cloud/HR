@@ -1,17 +1,20 @@
 import React, { useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
-import { supabase } from '../lib/supabase';
-import { useAuth } from '../contexts/AuthContext';
-import { Department, Employee, Shift } from '../types/database';
+import { supabase } from './supabase';
+import { useAuth } from './AuthContext';
+import { Department, Employee, Shift } from './database';
 
 export function EmployeesPage() {
-  const { profile, company, t, locale } = useAuth();
+  const { profile, company, t, locale, refreshProfile } = useAuth();
   const isHr = profile?.role === 'hr';
 
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [shifts, setShifts] = useState<Shift[]>([]);
   const [search, setSearch] = useState('');
+  const [geofenceRadius, setGeofenceRadius] = useState(150);
+  const [geofenceBusy, setGeofenceBusy] = useState(false);
+  const [geofenceMessage, setGeofenceMessage] = useState('');
 
   // Forms
   const [deptName, setDeptName] = useState('');
@@ -44,6 +47,49 @@ export function EmployeesPage() {
   useEffect(() => {
     loadData();
   }, []);
+
+  useEffect(() => {
+    if (company?.geofence_radius_m) setGeofenceRadius(company.geofence_radius_m);
+  }, [company?.id, company?.geofence_radius_m]);
+
+  const saveGeofence = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!company) return;
+    if (geofenceRadius < 50 || geofenceRadius > 2000) {
+      setGeofenceMessage(locale === 'ar' ? 'نصف القطر يجب أن يكون بين 50 و2000 متر.' : 'Radius must be between 50 and 2000 meters.');
+      return;
+    }
+    if (!navigator.geolocation) {
+      setGeofenceMessage(locale === 'ar' ? 'المتصفح لا يدعم تحديد الموقع.' : 'Geolocation is not supported by this browser.');
+      return;
+    }
+    setGeofenceBusy(true);
+    setGeofenceMessage('');
+    try {
+      const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: true, timeout: 20000, maximumAge: 0
+        });
+      });
+      if (position.coords.accuracy > 150) {
+        throw new Error(locale === 'ar' ? 'دقة الموقع ضعيفة. فعّل GPS وحاول مرة أخرى من داخل الكافيه.' : 'Location accuracy is too low. Enable GPS and retry inside the cafe.');
+      }
+      const { error } = await supabase.from('companies').update({
+        geofence_latitude: position.coords.latitude,
+        geofence_longitude: position.coords.longitude,
+        geofence_radius_m: geofenceRadius,
+        geofence_enabled: true
+      }).eq('id', company.id);
+      if (error) throw error;
+      await refreshProfile();
+      setGeofenceMessage(locale === 'ar' ? 'تم حفظ موقع الكافيه ونطاق الحضور بنجاح.' : 'Cafe location and attendance radius saved.');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '';
+      setGeofenceMessage(message || (locale === 'ar' ? 'تعذر تحديد الموقع. اسمح للمتصفح بالوصول إلى الموقع وحاول مجددًا.' : 'Unable to get your location. Allow browser location access and retry.'));
+    } finally {
+      setGeofenceBusy(false);
+    }
+  };
 
   const addDepartment = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -240,6 +286,49 @@ export function EmployeesPage() {
               <Plus className="w-4 h-4" /> {t.common.add}
             </button>
           </form>
+
+          {/* Cafe attendance geofence */}
+          <section className="lg:col-span-3 bg-white p-4 rounded-2xl border border-indigo-100 space-y-3">
+            <div>
+              <h3 className="font-semibold text-sm text-slate-800">
+                {locale === 'ar' ? 'نطاق الحضور والانصراف' : 'Attendance Geofence'}
+              </h3>
+              <p className="text-xs text-slate-500 mt-1">
+                {company?.geofence_latitude != null && company?.geofence_longitude != null
+                  ? (locale === 'ar' ? 'تم تحديد موقع الكافيه. يمكن للموظفين التسجيل داخل النطاق فقط.' : 'Cafe location is set. Employees can clock in only inside this area.')
+                  : (locale === 'ar' ? 'لم يتم تحديد موقع الكافيه بعد. قف داخل الكافيه واضغط حفظ الموقع.' : 'Cafe location is not set yet. Stand inside the cafe and save its location.')}
+              </p>
+            </div>
+            <form onSubmit={saveGeofence} className="flex flex-wrap items-end gap-3">
+              <div>
+                <label className="block text-xs text-slate-600 mb-1">
+                  {locale === 'ar' ? 'نصف قطر النطاق بالمتر' : 'Geofence radius (meters)'}
+                </label>
+                <input
+                  type="number"
+                  min={50}
+                  max={2000}
+                  step={10}
+                  required
+                  value={geofenceRadius}
+                  onChange={(e) => setGeofenceRadius(Number(e.target.value))}
+                  className="w-40 px-3 py-2 rounded-lg border border-slate-300 text-sm"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={geofenceBusy}
+                className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium disabled:opacity-50"
+              >
+                {geofenceBusy
+                  ? (locale === 'ar' ? 'جارٍ تحديد الموقع...' : 'Getting location...')
+                  : (locale === 'ar' ? 'حفظ موقع الكافيه والنطاق الحالي' : 'Save cafe location and radius')}
+              </button>
+            </form>
+            {geofenceMessage && (
+              <p className="text-xs text-indigo-700" role="status">{geofenceMessage}</p>
+            )}
+          </section>
         </div>
       )}
 

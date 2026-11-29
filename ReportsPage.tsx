@@ -1,7 +1,7 @@
 import { Download } from 'lucide-react';
-import { supabase } from '../lib/supabase';
-import { useAuth } from '../contexts/AuthContext';
-import { exportToExcelCsv } from '../utils/exportCsv';
+import { supabase } from './supabase';
+import { useAuth } from './AuthContext';
+import { exportToExcelCsv } from './exportCsv';
 
 export function ReportsPage() {
   const { profile, locale, t } = useAuth();

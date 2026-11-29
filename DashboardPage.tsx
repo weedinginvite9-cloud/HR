@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AlertTriangle, CalendarClock, Clock, Users } from 'lucide-react';
-import { supabase } from '../lib/supabase';
-import { useAuth } from '../contexts/AuthContext';
+import { supabase } from './supabase';
+import { useAuth } from './AuthContext';
 
 export function DashboardPage() {
   const { locale } = useAuth();
